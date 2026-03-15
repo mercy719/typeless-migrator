@@ -1,34 +1,34 @@
 # Typeless Migrator
 
-Backup and migrate [Typeless](https://typeless.com) account data between accounts on the same machine.
+在同一台 Mac 上，把 [Typeless](https://typeless.com) 的账号数据从一个账号迁移到另一个账号。
 
-Typeless is an Electron-based voice-to-text dictation app. It does not provide built-in data export or account migration features. This tool fills that gap.
+Typeless 是一款基于 Electron 的语音输入工具，官方没有提供数据导出或账号迁移功能。这个工具帮你解决这个问题。
 
-## What it migrates
+## 能迁移什么
 
-| Data | Method | Details |
-|------|--------|---------|
-| History records | SQLite `user_id` update | All transcription records |
-| Audio recordings | File copy | `.ogg` files in `Recordings/` |
-| App settings | File copy | Keyboard shortcuts, mic config, etc. |
-| Dictionary | API with signed requests | Custom words (cloud-only, not stored locally) |
+| 数据 | 方式 | 说明 |
+|------|------|------|
+| 历史记录 | SQLite `user_id` 替换 | 全部听写记录 |
+| 录音文件 | 文件复制 | `Recordings/` 下的 `.ogg` 文件 |
+| 应用设置 | 文件复制 | 快捷键、麦克风配置等 |
+| 自定义词典 | API 签名请求 | 云端存储，本地没有副本 |
 
-## Prerequisites
+## 环境要求
 
-- macOS (tested on macOS 15 Sequoia)
+- macOS（Apple Silicon 和 Intel Mac 均支持）
 - Python 3.9+
-- Typeless desktop app installed
-- `sqlite3` CLI (pre-installed on macOS)
+- Typeless 桌面应用已安装
+- `sqlite3` CLI（macOS 自带）
 
-Install Python dependencies:
+安装 Python 依赖：
 
 ```bash
 pip install pycryptodome gmssl requests
 ```
 
-## Quick start (recommended)
+## 快速开始（推荐）
 
-Run the interactive guide — it walks you through every step:
+运行交互式引导脚本，一步步带你完成整个迁移：
 
 ```bash
 git clone https://github.com/mercy719/typeless-migrator.git
@@ -36,104 +36,105 @@ cd typeless-migrator
 ./run.sh
 ```
 
-That's it. The script will check dependencies, back up your data, prompt you to switch accounts, and migrate everything automatically.
+脚本会自动检查依赖、备份数据、提示你切换账号、然后完成迁移。全程只需要你在切换账号时手动操作一下。
 
-## Manual usage
+## 手动使用
 
-If you prefer to run each step yourself:
+如果你更喜欢自己一步步来：
 
-### 1. Backup current account
+### 1. 备份当前账号
 
-While logged into the **old** account:
+登录**旧账号**的状态下运行：
 
 ```bash
 ./backup.sh
 ```
 
-This creates a timestamped backup in `~/Backups/typeless/` containing the database, audio files, configs, and metadata.
+会在 `~/Backups/typeless/` 下创建一个带时间戳的备份目录，包含数据库、录音、配置文件。
 
-### 2. Backup dictionary (cloud data)
+### 2. 备份词典（云端数据）
 
-Still logged into the **old** account:
+仍然在**旧账号**登录状态下：
 
 ```bash
 python3 dictionary.py backup
 ```
 
-Saves dictionary words to `dictionary_backup.json` in the backup directory.
+词典数据会保存到备份目录的 `dictionary_backup.json`。
 
-### 3. Switch accounts
+### 3. 切换账号
 
-1. Open Typeless, log out of the old account
-2. Log into the new account
-3. Wait for the app to finish loading
+1. 打开 Typeless，登出旧账号
+2. 登录新账号
+3. 等应用加载完成
 
-### 4. Migrate local data
-
-```bash
-./migrate.sh ~/Backups/typeless/<timestamp>
-```
-
-This restores history records, audio files, and settings to the new account.
-
-### 5. Import dictionary to new account
+### 4. 迁移本地数据
 
 ```bash
-python3 dictionary.py import ~/Backups/typeless/<timestamp>/dictionary_backup.json
+./migrate.sh ~/Backups/typeless/<时间戳>
 ```
 
-## How it works
+会把历史记录、录音、设置迁移到新账号。
 
-### Local data
+### 5. 导入词典
 
-Typeless stores local data in `~/Library/Application Support/Typeless/`:
-- `typeless.db` — SQLite database with a `history` table. Each row has a `user_id` column.
-- `Recordings/` — `.ogg` audio files referenced by database records.
-- `app-settings.json` — Keyboard shortcuts, microphone settings, etc.
-- `user-data.json` — Encrypted (AES-256-CBC) auth tokens via `electron-store`.
-
-Migration works by replacing the `user_id` in all history records with the new account's `user_id`.
-
-### Dictionary (cloud-only)
-
-Dictionary words are stored server-side and not present in any local file. The `dictionary.py` script:
-
-1. Decrypts `user-data.json` to extract auth tokens (double PBKDF2 + AES-256-CBC)
-2. Generates API security headers matching the app's signing protocol:
-   - HMAC-SHA1 request signing
-   - SM3 hash for tamper detection
-   - CryptoJS-compatible AES encryption for the `X-Authorization` header
-3. Calls the Typeless API (`/user/dictionary/list`, `/user/dictionary/add`)
-
-### Encryption details
-
-`user-data.json` uses Electron's `electron-store` (conf v13) encryption:
-
-```
-Encryption key = PBKDF2-SHA256(SHA256("darwin-arm64").hex() + "Typeless", "typeless-user-service", 10000, 32)
-Per-value key   = PBKDF2-SHA512(encryption_key, IV.toString('utf-8'), 10000, 32)
-Format          = [16-byte IV] + ':' + [AES-256-CBC ciphertext]
+```bash
+python3 dictionary.py import ~/Backups/typeless/<时间戳>/dictionary_backup.json
 ```
 
-## File structure
+## 原理
+
+### 本地数据
+
+Typeless 的本地数据在 `~/Library/Application Support/Typeless/`：
+- `typeless.db` — SQLite 数据库，`history` 表的每行都有 `user_id` 字段
+- `Recordings/` — 录音的 `.ogg` 文件
+- `app-settings.json` — 快捷键、麦克风等设置
+- `user-data.json` — 通过 `electron-store` 加密的认证 token
+
+迁移原理是把 history 表里的 `user_id` 全部替换成新账号的 `user_id`。
+
+### 词典（纯云端）
+
+词典数据只存在服务器上，本地没有任何文件。`dictionary.py` 的工作流程：
+
+1. 解密 `user-data.json` 提取认证 token（双重 PBKDF2 + AES-256-CBC）
+2. 生成 API 安全签名头，复现应用本身的签名协议：
+   - HMAC-SHA1 请求签名
+   - SM3 国密哈希防篡改
+   - CryptoJS 兼容的 AES 加密生成 `X-Authorization` 头
+3. 调用 Typeless API（`/user/dictionary/list`、`/user/dictionary/add`）
+
+### 加密细节
+
+`user-data.json` 使用 Electron 的 `electron-store`（conf v13）加密：
+
+```
+加密密钥 = PBKDF2-SHA256(SHA256("darwin-{arch}").hex() + "Typeless", "typeless-user-service", 10000, 32)
+逐值密钥 = PBKDF2-SHA512(加密密钥, IV.toString('utf-8'), 10000, 32)
+文件格式 = [16字节 IV] + ':' + [AES-256-CBC 密文]
+```
+
+其中 `arch` 为 `arm64`（Apple Silicon）或 `x64`（Intel Mac），自动检测。
+
+## 文件结构
 
 ```
 typeless-migrator/
-├── run.sh             # Interactive guide (start here!)
-├── backup.sh          # Backup local data (DB, audio, configs)
-├── migrate.sh         # Migrate local data to new account
-├── dictionary.py      # Backup & import dictionary (cloud API)
-├── crypto_utils.py    # Shared encryption/signing utilities
+├── run.sh             # 交互式引导脚本（从这里开始！）
+├── backup.sh          # 备份本地数据（数据库、录音、配置）
+├── migrate.sh         # 迁移本地数据到新账号
+├── dictionary.py      # 备份和导入词典（云端 API）
+├── crypto_utils.py    # 加密/签名工具库
 └── README.md
 ```
 
-## Limitations
+## 限制
 
-- macOS only (data paths are macOS-specific)
-- Tested with Typeless v1.0.4
-- API signing keys are extracted from the app bundle and may change with updates
-- Requires the Typeless app to be installed (reads keys from `app.asar`)
-- If you use a proxy (e.g., Clash), set `HTTPS_PROXY` environment variable
+- 仅支持 macOS（数据路径是 macOS 特有的）
+- 基于 Typeless v1.0.4 开发，如果 Typeless 更新版本可能需要重新提取签名密钥
+- 需要安装 Typeless 应用（从 `app.asar` 读取密钥）
+- 如果你用了代理（如 Clash），设置环境变量 `HTTPS_PROXY`
 
 ## License
 
