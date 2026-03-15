@@ -26,7 +26,21 @@ Install Python dependencies:
 pip install pycryptodome gmssl requests
 ```
 
-## Usage
+## Quick start (recommended)
+
+Run the interactive guide — it walks you through every step:
+
+```bash
+git clone https://github.com/mercy719/typeless-migrator.git
+cd typeless-migrator
+./run.sh
+```
+
+That's it. The script will check dependencies, back up your data, prompt you to switch accounts, and migrate everything automatically.
+
+## Manual usage
+
+If you prefer to run each step yourself:
 
 ### 1. Backup current account
 
@@ -105,6 +119,7 @@ Format          = [16-byte IV] + ':' + [AES-256-CBC ciphertext]
 
 ```
 typeless-migrator/
+├── run.sh             # Interactive guide (start here!)
 ├── backup.sh          # Backup local data (DB, audio, configs)
 ├── migrate.sh         # Migrate local data to new account
 ├── dictionary.py      # Backup & import dictionary (cloud API)
