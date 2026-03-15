@@ -11,6 +11,7 @@ import hashlib
 import hmac as hmaclib
 import json
 import os
+import platform
 import random
 import time
 
@@ -46,7 +47,10 @@ def decrypt_user_data():
     Returns dict with keys: email, access_token, refresh_token, user_id, login_time
     """
     # Derive the master encryption key (same for all users on this platform)
-    platform_hash = hashlib.sha256("darwin-arm64".encode()).hexdigest()
+    # Apple Silicon = "darwin-arm64", Intel Mac = "darwin-x64"
+    arch = "arm64" if platform.machine() == "arm64" else "x64"
+    platform_str = f"darwin-{arch}"
+    platform_hash = hashlib.sha256(platform_str.encode()).hexdigest()
     encryption_key = hashlib.pbkdf2_hmac(
         "sha256",
         (platform_hash + "Typeless").encode(),
