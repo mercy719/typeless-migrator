@@ -4,6 +4,8 @@
 
 Typeless 是一款基于 Electron 的语音输入工具，官方没有提供数据导出或账号迁移功能。这个工具帮你解决这个问题。
 
+![Typeless Migrator GUI](screenshot.png)
+
 ## 能迁移什么
 
 | 数据 | 方式 | 说明 |
@@ -26,17 +28,29 @@ Typeless 是一款基于 Electron 的语音输入工具，官方没有提供数�
 pip install pycryptodome gmssl requests
 ```
 
-## 快速开始（推荐）
+## 快速开始
 
-运行交互式引导脚本，一步步带你完成整个迁移：
+### 方式一：图形界面（推荐）
+
+下载 [DMG 安装包](https://github.com/mercy719/typeless-migrator/releases/latest)，打开即用，无需安装任何依赖。
+
+或者从源码运行：
+
+```bash
+pip install flet pycryptodome gmssl requests
+python3 gui.py
+```
+
+### 方式二：命令行
 
 ```bash
 git clone https://github.com/mercy719/typeless-migrator.git
 cd typeless-migrator
+pip install pycryptodome gmssl requests
 ./run.sh
 ```
 
-脚本会自动检查依赖、备份数据、提示你切换账号、然后完成迁移。全程只需要你在切换账号时手动操作一下。
+两种方式功能完全一样：自动检查依赖、备份数据、提示你切换账号、然后完成迁移。全程只需要你在切换账号时手动操作一下。
 
 ## 手动使用
 
@@ -121,7 +135,8 @@ Typeless 的本地数据在 `~/Library/Application Support/Typeless/`：
 
 ```
 typeless-migrator/
-├── run.sh             # 交互式引导脚本（从这里开始！）
+├── gui.py             # 图形界面（推荐！）
+├── run.sh             # 命令行交互式引导脚本
 ├── backup.sh          # 备份本地数据（数据库、录音、配置）
 ├── migrate.sh         # 迁移本地数据到新账号
 ├── dictionary.py      # 备份和导入词典（云端 API）
