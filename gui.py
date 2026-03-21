@@ -829,7 +829,7 @@ def main(page: ft.Page):
             subprocess.run(["open", backup_dir], capture_output=True)
 
         def on_close(_):
-            page.window.close()
+            page.window.destroy()
 
         return ft.Column(
             [
