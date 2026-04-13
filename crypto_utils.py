@@ -19,16 +19,16 @@ from Crypto.Cipher import AES
 from Crypto.Util.Padding import pad, unpad
 from gmssl import sm3
 
-# ── App constants (extracted from Typeless v1.0.5 renderer bundle) ──
+# ── App constants (extracted from Typeless v1.2.0 renderer bundle) ──
 
-HMAC_KEY = "8a0561951033cd21b207a8e828703120b49340f716ce8c246887a3f7"
-AES_PASSWORD = "b5705d4bae7be72a8752e39d5c3b3e761c97e4d771a842e97fbb0b1f"
-APP_VERSION = "mac_1.0.5"
+HMAC_KEY = "4c8d67604bb85af820522032c32eca1017c6077c6d878db61245e54d"
+AES_PASSWORD = "7b236f6eefcca055922898584f1fc9826855e810611a965392e925ae"
+APP_VERSION = "mac_1.2.0"
 ENV = "prod"
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Typeless/1.0.5 Chrome/130.0.6723.191 Electron/33.3.1 Safari/537.36"
+    "Typeless/1.2.0 Chrome/130.0.6723.191 Electron/33.4.11 Safari/537.36"
 )
 CLIENT_URL = (
     "file:///Applications/Typeless.app/Contents/Resources/"
