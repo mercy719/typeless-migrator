@@ -44,16 +44,18 @@ def check_prerequisites():
     results = []
 
     # Python packages
-    for pkg, pip_name in [
-        ("Crypto", "pycryptodome"),
-        ("gmssl", "gmssl"),
-        ("requests", "requests"),
-    ]:
+    for pkg, pip_name in [("requests", "requests")]:
         try:
             __import__(pkg)
             results.append((f"Python: {pip_name}", True, "已安装"))
         except ImportError:
             results.append((f"Python: {pip_name}", False, "缺失"))
+
+    # openssl
+    if shutil.which("openssl"):
+        results.append(("openssl", True, "已安装"))
+    else:
+        results.append(("openssl", False, "缺失"))
 
     # sqlite3
     if shutil.which("sqlite3"):

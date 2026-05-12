@@ -121,15 +121,23 @@ else
 fi
 
 # pip packages
-for pkg in Crypto gmssl requests; do
+for pkg in requests; do
     if python3 -c "import $pkg" 2>/dev/null; then
         ok "Python 包: $pkg"
     else
         warn "Python 包 $pkg 缺失，正在安装..."
-        pip3 install "$(echo "$pkg" | sed 's/Crypto/pycryptodome/')" -q 2>/dev/null && \
+        pip3 install "$pkg" -q 2>/dev/null && \
             ok "已安装 $pkg" || { error "安装 $pkg 失败"; MISSING=1; }
     fi
 done
+
+# openssl
+if command -v openssl &>/dev/null; then
+    ok "openssl"
+else
+    error "openssl 未安装"
+    MISSING=1
+fi
 
 # sqlite3
 if command -v sqlite3 &>/dev/null; then

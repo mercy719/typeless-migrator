@@ -25,7 +25,7 @@ Typeless 是一款基于 Electron 的语音输入工具，官方没有提供数�
 安装 Python 依赖：
 
 ```bash
-pip install pycryptodome gmssl requests
+pip install requests
 ```
 
 ## 快速开始
@@ -37,7 +37,7 @@ pip install pycryptodome gmssl requests
 或者从源码运行：
 
 ```bash
-pip install flet pycryptodome gmssl requests
+pip install flet requests
 python3 gui.py
 ```
 
@@ -46,7 +46,7 @@ python3 gui.py
 ```bash
 git clone https://github.com/mercy719/typeless-migrator.git
 cd typeless-migrator
-pip install pycryptodome gmssl requests
+pip install requests
 ./run.sh
 ```
 
@@ -115,7 +115,6 @@ Typeless 的本地数据在 `~/Library/Application Support/Typeless/`：
 1. 解密 `user-data.json` 提取认证 token（双重 PBKDF2 + AES-256-CBC）
 2. 生成 API 安全签名头，复现应用本身的签名协议：
    - HMAC-SHA1 请求签名
-   - SM3 国密哈希防篡改
    - CryptoJS 兼容的 AES 加密生成 `X-Authorization` 头
 3. 调用 Typeless API（`/user/dictionary/list`、`/user/dictionary/add`）
 
@@ -147,7 +146,7 @@ typeless-migrator/
 ## 限制
 
 - 仅支持 macOS（数据路径是 macOS 特有的）
-- 基于 Typeless v1.0.4 开发，如果 Typeless 更新版本可能需要重新提取签名密钥
+- 已适配 Typeless v1.3.0；如果 Typeless 后续更新版本可能需要重新提取签名密钥
 - 需要安装 Typeless 应用（从 `app.asar` 读取密钥）
 - 如果你用了代理（如 Clash），设置环境变量 `HTTPS_PROXY`
 
