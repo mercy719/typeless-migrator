@@ -11,18 +11,20 @@ import os
 import shutil
 import sqlite3
 import subprocess
-import threading
 import time
+from contextlib import redirect_stderr, redirect_stdout
 from datetime import datetime
+from io import StringIO
 
 import flet as ft
+
+from dictionary import backup_dictionary, import_dictionary
 
 TYPELESS_DIR = os.path.expanduser("~/Library/Application Support/Typeless")
 PREF_FILE = os.path.expanduser(
     "~/Library/Preferences/now.typeless.desktop.plist"
 )
 BACKUP_ROOT = os.path.expanduser("~/Backups/typeless")
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
 # ── Helpers ──────────────────────────────────────────────────
@@ -152,23 +154,22 @@ def do_backup_dictionary(dest, log_fn):
     dict_output = os.path.join(dest, "dictionary_backup.json")
     log_fn("正在通过 API 获取词典...")
     try:
-        result = subprocess.run(
-            ["python3", os.path.join(SCRIPT_DIR, "dictionary.py"), "backup", "-o", dict_output],
-            capture_output=True,
-            text=True,
-            timeout=60,
-        )
-        if result.returncode == 0 and os.path.isfile(dict_output):
+        stdout = StringIO()
+        stderr = StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            backup_dictionary(dict_output)
+
+        if os.path.isfile(dict_output):
             with open(dict_output) as f:
                 data = json.load(f)
             count = len(data.get("data", {}).get("words", []))
             log_fn(f"  词典: {count} 个词 ✓")
             return count
-        else:
-            log_fn(f"  词典备份失败: {result.stderr.strip()[:200]}")
-            return 0
-    except subprocess.TimeoutExpired:
-        log_fn("  词典备份超时")
+
+        log_fn("  词典为空，跳过")
+        return 0
+    except SystemExit as e:
+        log_fn(f"  词典备份失败: {e}")
         return 0
     except Exception as e:
         log_fn(f"  词典备份出错: {e}")
@@ -261,22 +262,19 @@ def do_import_dictionary(backup_dir, log_fn):
     time.sleep(3)  # Wait for Typeless to start
 
     try:
-        result = subprocess.run(
-            ["python3", os.path.join(SCRIPT_DIR, "dictionary.py"), "import", dict_file],
-            capture_output=True,
-            text=True,
-            timeout=300,
-        )
-        # Parse output for results
-        for line in result.stdout.strip().split("\n"):
+        stdout = StringIO()
+        stderr = StringIO()
+        with redirect_stdout(stdout), redirect_stderr(stderr):
+            import_dictionary(dict_file)
+
+        for line in stdout.getvalue().strip().split("\n"):
             if line.strip():
                 log_fn(f"  {line.strip()}")
 
-        if result.returncode == 0:
-            return len(words), len(words)
-        else:
-            log_fn(f"  部分导入失败")
-            return 0, len(words)
+        return len(words), len(words)
+    except SystemExit as e:
+        log_fn(f"  部分导入失败: {e}")
+        return 0, len(words)
     except Exception as e:
         log_fn(f"  导入出错: {e}")
         return 0, len(words)
@@ -607,7 +605,7 @@ def main(page: ft.Page):
             update_sidebar()
             show_step()
 
-        threading.Thread(target=run_backup, daemon=True).start()
+        page.run_thread(run_backup)
 
         return ft.Column(
             [
@@ -792,7 +790,7 @@ def main(page: ft.Page):
                 progress.visible = False
                 page.update()
 
-        threading.Thread(target=run_migrate, daemon=True).start()
+        page.run_thread(run_migrate)
 
         return ft.Column(
             [
