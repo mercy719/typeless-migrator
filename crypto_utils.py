@@ -36,6 +36,13 @@ CLIENT_URL = (
 )
 API_BASE = "https://api.typeless.com"
 TYPELESS_DIR = os.path.expanduser("~/Library/Application Support/Typeless")
+DEVICE_CACHE_PATH = os.path.expanduser(
+    "~/Library/Application Support/now.typeless.desktop/device.cache"
+)
+DEVICE_KEYCHAIN_ENTRIES = (
+    ("now.typeless.desktop.deviceIdentifier", None),
+    ("now.typeless.desktop", ".deviceIdentifier"),
+)
 
 
 # ── electron-store decryption ────────────────────────────────────────
@@ -177,11 +184,8 @@ def cryptojs_aes_encrypt(plaintext, password):
 
 def get_device_id():
     """Read the device ID from app-storage.json or generate a fallback."""
-    cache_path = os.path.expanduser(
-        "~/Library/Application Support/now.typeless.desktop/device.cache"
-    )
     try:
-        with open(cache_path) as f:
+        with open(DEVICE_CACHE_PATH) as f:
             device_id = f.read().strip()
         if device_id:
             return device_id
@@ -200,26 +204,11 @@ def get_device_id():
         pass
 
     # Try reading older keychain layouts.
-    import subprocess
-
-    for cmd in (
-        [
-            "security",
-            "find-generic-password",
-            "-s",
-            "now.typeless.desktop.deviceIdentifier",
-            "-w",
-        ],
-        [
-            "security",
-            "find-generic-password",
-            "-s",
-            "now.typeless.desktop",
-            "-a",
-            ".deviceIdentifier",
-            "-w",
-        ],
-    ):
+    for service, account in DEVICE_KEYCHAIN_ENTRIES:
+        cmd = ["security", "find-generic-password", "-s", service]
+        if account:
+            cmd.extend(["-a", account])
+        cmd.append("-w")
         try:
             result = subprocess.run(cmd, capture_output=True, text=True)
             if result.returncode == 0 and result.stdout.strip():
@@ -228,6 +217,73 @@ def get_device_id():
             pass
 
     return "UNKNOWN"
+
+
+def reset_device_id(include_keychain=None):
+    """Remove Typeless device identifiers so the app regenerates a new one.
+
+    Returns a dict with removed, missing, and errors lists. Set
+    TYPELESS_SKIP_KEYCHAIN_RESET=1 to skip Keychain deletion in tests.
+    """
+    if include_keychain is None:
+        include_keychain = os.environ.get("TYPELESS_SKIP_KEYCHAIN_RESET") != "1"
+
+    result = {"removed": [], "missing": [], "errors": []}
+
+    try:
+        os.remove(DEVICE_CACHE_PATH)
+        result["removed"].append("device.cache")
+    except FileNotFoundError:
+        result["missing"].append("device.cache")
+    except OSError as exc:
+        result["errors"].append(f"device.cache: {exc}")
+
+    storage_path = os.path.join(TYPELESS_DIR, "app-storage.json")
+    try:
+        with open(storage_path) as f:
+            data = json.load(f)
+        if "TYPELESS_DEVICE_ID" in data:
+            del data["TYPELESS_DEVICE_ID"]
+            with open(storage_path, "w") as f:
+                json.dump(data, f, indent=2, ensure_ascii=False)
+                f.write("\n")
+            result["removed"].append("app-storage TYPELESS_DEVICE_ID")
+        else:
+            result["missing"].append("app-storage TYPELESS_DEVICE_ID")
+    except FileNotFoundError:
+        result["missing"].append("app-storage.json")
+    except (OSError, json.JSONDecodeError) as exc:
+        result["errors"].append(f"app-storage.json: {exc}")
+
+    if not include_keychain:
+        result["missing"].append("Keychain skipped")
+        return result
+
+    if not shutil.which("security"):
+        result["missing"].append("Keychain security CLI")
+        return result
+
+    for service, account in DEVICE_KEYCHAIN_ENTRIES:
+        label = f"Keychain {service}"
+        cmd = ["security", "delete-generic-password", "-s", service]
+        if account:
+            cmd.extend(["-a", account])
+            label += f" ({account})"
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True)
+        except OSError as exc:
+            result["errors"].append(f"{label}: {exc}")
+            continue
+
+        if proc.returncode == 0:
+            result["removed"].append(label)
+        elif "could not be found" in proc.stderr.lower():
+            result["missing"].append(label)
+        else:
+            err = proc.stderr.strip() or f"exit {proc.returncode}"
+            result["errors"].append(f"{label}: {err}")
+
+    return result
 
 
 def build_security_headers(path, user_id, auth_token, device_id=None):

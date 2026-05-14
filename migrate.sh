@@ -9,7 +9,9 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 TYPELESS_DIR="$HOME/Library/Application Support/Typeless"
+DEVICE_CACHE="$HOME/Library/Application Support/now.typeless.desktop/device.cache"
 
 if [[ $# -ne 1 ]]; then
     echo "Usage: $0 <backup_directory>"
@@ -80,7 +82,7 @@ fi
 
 # 1. Quit Typeless
 echo ""
-echo "[1/5] Quitting Typeless..."
+echo "[1/6] Quitting Typeless..."
 if pgrep -x "Typeless" > /dev/null 2>&1; then
     osascript -e 'quit app "Typeless"' 2>/dev/null || true
     sleep 2
@@ -95,16 +97,20 @@ fi
 
 # 2. Safety backup of current state
 SAFETY_BACKUP="$HOME/Backups/typeless/pre-migration_$(date +%Y-%m-%d_%H-%M-%S)"
-echo "[2/5] Safety backup to: $SAFETY_BACKUP"
+echo "[2/6] Safety backup to: $SAFETY_BACKUP"
 mkdir -p "$SAFETY_BACKUP"
 [[ -f "$TYPELESS_DIR/typeless.db" ]] && \
     sqlite3 "$TYPELESS_DIR/typeless.db" ".backup '$SAFETY_BACKUP/typeless.db'" 2>/dev/null || true
 [[ -d "$TYPELESS_DIR/Recordings" ]] && \
     cp -r "$TYPELESS_DIR/Recordings" "$SAFETY_BACKUP/Recordings" 2>/dev/null || true
+[[ -f "$TYPELESS_DIR/app-storage.json" ]] && \
+    cp "$TYPELESS_DIR/app-storage.json" "$SAFETY_BACKUP/app-storage.json" 2>/dev/null || true
+[[ -f "$DEVICE_CACHE" ]] && \
+    cp "$DEVICE_CACHE" "$SAFETY_BACKUP/device.cache" 2>/dev/null || true
 echo "      done"
 
 # 3. Restore database and update user_id
-echo "[3/5] Restoring database and updating user_id..."
+echo "[3/6] Restoring database and updating user_id..."
 cp "$BACKUP_DIR/typeless.db" "$TYPELESS_DIR/typeless.db"
 
 UPDATED=$(sqlite3 "$TYPELESS_DIR/typeless.db" \
@@ -117,7 +123,7 @@ VERIFY=$(sqlite3 "$TYPELESS_DIR/typeless.db" \
 echo "      verified: $VERIFY records belong to new account"
 
 # 4. Restore recordings
-echo "[4/5] Restoring recordings..."
+echo "[4/6] Restoring recordings..."
 if [[ -d "$BACKUP_DIR/Recordings" ]]; then
     mkdir -p "$TYPELESS_DIR/Recordings"
     OGG_COUNT=0
@@ -134,13 +140,27 @@ else
 fi
 
 # 5. Restore settings
-echo "[5/5] Restoring settings..."
+echo "[5/6] Restoring settings..."
 if [[ -f "$BACKUP_DIR/app-settings.json" ]]; then
     cp "$BACKUP_DIR/app-settings.json" "$TYPELESS_DIR/app-settings.json"
     echo "      restored app-settings.json"
 else
     echo "      [WARN] No app-settings.json in backup, skipped"
 fi
+
+# 6. Reset device ID
+echo "[6/6] Resetting device ID..."
+PYTHONPATH="$SCRIPT_DIR" python3 - <<'PY'
+from crypto_utils import reset_device_id
+
+result = reset_device_id()
+if result["removed"]:
+    print(f"      reset {len(result['removed'])} device identifier item(s)")
+else:
+    print("      no existing device identifier found")
+for err in result["errors"]:
+    print(f"      [WARN] {err}")
+PY
 
 # Restart
 echo ""
@@ -153,7 +173,11 @@ echo ""
 echo "  Restarting Typeless..."
 echo "================================================"
 
-open -a Typeless
+if [[ "${TYPELESS_SKIP_APP_RESTART:-}" == "1" ]]; then
+    echo "  Restart skipped"
+else
+    open -a Typeless
+fi
 
 echo ""
 echo "  To migrate dictionary words, run:"

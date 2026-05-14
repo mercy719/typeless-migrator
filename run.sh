@@ -11,6 +11,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 TYPELESS_DIR="$HOME/Library/Application Support/Typeless"
 PREF_FILE="$HOME/Library/Preferences/now.typeless.desktop.plist"
 BACKUP_ROOT="$HOME/Backups/typeless"
+DEVICE_CACHE="$HOME/Library/Application Support/now.typeless.desktop/device.cache"
 
 # ── Colors & helpers ─────────────────────────────────────────
 
@@ -336,6 +337,10 @@ SAFETY_BACKUP="$BACKUP_ROOT/pre-migration_$(date +%Y-%m-%d_%H-%M-%S)"
 mkdir -p "$SAFETY_BACKUP"
 [[ -f "$TYPELESS_DIR/typeless.db" ]] && \
     sqlite3 "$TYPELESS_DIR/typeless.db" ".backup '$SAFETY_BACKUP/typeless.db'" 2>/dev/null || true
+[[ -f "$TYPELESS_DIR/app-storage.json" ]] && \
+    cp "$TYPELESS_DIR/app-storage.json" "$SAFETY_BACKUP/app-storage.json" 2>/dev/null || true
+[[ -f "$DEVICE_CACHE" ]] && \
+    cp "$DEVICE_CACHE" "$SAFETY_BACKUP/device.cache" 2>/dev/null || true
 ok "安全备份已创建"
 
 # Restore database
@@ -364,9 +369,31 @@ if [[ -f "$DEST/app-settings.json" ]]; then
     ok "设置已还原"
 fi
 
+PYTHONPATH="$SCRIPT_DIR" python3 - <<'PY' | while IFS= read -r line; do
+from crypto_utils import reset_device_id
+
+result = reset_device_id()
+if result["removed"]:
+    print(f"机器码已重置 ({len(result['removed'])} 项)")
+else:
+    print("未找到旧机器码缓存")
+for err in result["errors"]:
+    print(f"[WARN] {err}")
+PY
+    if [[ "$line" == "[WARN]"* ]]; then
+        warn "${line#'[WARN] '}"
+    else
+        ok "$line"
+    fi
+done
+
 # Restart Typeless
-open -a Typeless
-info "Typeless 已重新启动"
+if [[ "${TYPELESS_SKIP_APP_RESTART:-}" == "1" ]]; then
+    info "Typeless 重启已跳过"
+else
+    open -a Typeless
+    info "Typeless 已重新启动"
+fi
 
 # ── Step 6: Import dictionary ────────────────────────────────
 
@@ -378,6 +405,24 @@ if [[ -f "$DICT_OUTPUT" ]] && [[ "$DICT_COUNT" -gt 0 ]]; then
 
     # Wait a moment for Typeless to finish starting
     sleep 3
+    PYTHONPATH="$SCRIPT_DIR" python3 - <<'PY' | while IFS= read -r line; do
+import time
+from crypto_utils import get_device_id
+
+for _ in range(15):
+    if get_device_id() != "UNKNOWN":
+        print("机器码已就绪")
+        break
+    time.sleep(1)
+else:
+    print("[WARN] 尚未检测到新机器码，词典导入可能需要稍后重试")
+PY
+        if [[ "$line" == "[WARN]"* ]]; then
+            warn "${line#'[WARN] '}"
+        else
+            ok "$line"
+        fi
+    done
 
     if python3 "$SCRIPT_DIR/dictionary.py" import "$DICT_OUTPUT" 2>&1 | while IFS= read -r line; do
         echo "  $line"

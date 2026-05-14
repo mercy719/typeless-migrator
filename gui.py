@@ -18,6 +18,7 @@ from io import StringIO
 
 import flet as ft
 
+from crypto_utils import DEVICE_CACHE_PATH, get_device_id, reset_device_id
 from dictionary import backup_dictionary, import_dictionary
 
 TYPELESS_DIR = os.path.expanduser("~/Library/Application Support/Typeless")
@@ -176,6 +177,29 @@ def do_backup_dictionary(dest, log_fn):
         return 0
 
 
+def wait_for_device_id(log_fn, timeout=15):
+    """Wait for Typeless to regenerate its device ID after a reset."""
+    log_fn("等待 Typeless 生成新机器码...")
+    for _ in range(timeout):
+        if get_device_id() != "UNKNOWN":
+            log_fn("  机器码已就绪 ✓")
+            return True
+        time.sleep(1)
+
+    log_fn("  [WARN] 尚未检测到新机器码，词典导入可能需要稍后重试")
+    return False
+
+
+def log_device_reset_result(result, log_fn):
+    if result["removed"]:
+        log_fn(f"  机器码已重置 ({len(result['removed'])} 项) ✓")
+    else:
+        log_fn("  没有找到旧机器码缓存")
+
+    for err in result["errors"]:
+        log_fn(f"  [WARN] {err}")
+
+
 def do_migrate(backup_dir, new_user_id, old_user_id, log_fn):
     """Migrate local data to new account. Returns records updated."""
     # Safety backup
@@ -190,6 +214,11 @@ def do_migrate(backup_dir, new_user_id, old_user_id, log_fn):
             ["sqlite3", db_cur, f".backup '{os.path.join(safety, 'typeless.db')}'"],
             check=False,
         )
+    app_storage = os.path.join(TYPELESS_DIR, "app-storage.json")
+    if os.path.isfile(app_storage):
+        shutil.copy2(app_storage, os.path.join(safety, "app-storage.json"))
+    if os.path.isfile(DEVICE_CACHE_PATH):
+        shutil.copy2(DEVICE_CACHE_PATH, os.path.join(safety, "device.cache"))
     log_fn("安全备份已创建")
 
     # Quit Typeless
@@ -237,9 +266,16 @@ def do_migrate(backup_dir, new_user_id, old_user_id, log_fn):
         shutil.copy2(settings, os.path.join(TYPELESS_DIR, "app-settings.json"))
         log_fn("  设置已还原 ✓")
 
+    # Reset the device identifier so the new account starts like a fresh device.
+    log_fn("正在重置机器码...")
+    log_device_reset_result(reset_device_id(), log_fn)
+
     # Restart Typeless
-    subprocess.run(["open", "-a", "Typeless"], capture_output=True)
-    log_fn("Typeless 已重新启动")
+    if os.environ.get("TYPELESS_SKIP_APP_RESTART") == "1":
+        log_fn("Typeless 重启已跳过")
+    else:
+        subprocess.run(["open", "-a", "Typeless"], capture_output=True)
+        log_fn("Typeless 已重新启动")
 
     return updated
 
@@ -260,6 +296,7 @@ def do_import_dictionary(backup_dir, log_fn):
 
     log_fn(f"正在导入 {len(words)} 个词...")
     time.sleep(3)  # Wait for Typeless to start
+    wait_for_device_id(log_fn)
 
     try:
         stdout = StringIO()

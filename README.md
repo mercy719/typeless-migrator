@@ -14,6 +14,7 @@ Typeless 是一款基于 Electron 的语音输入工具，官方没有提供数�
 | 录音文件 | 文件复制 | `Recordings/` 下的 `.ogg` 文件 |
 | 应用设置 | 文件复制 | 快捷键、麦克风配置等 |
 | 自定义词典 | API 签名请求 | 云端存储，本地没有副本 |
+| 机器码 | 缓存与 Keychain 重置 | 让新账号重新生成设备 ID，模拟真实新设备环境 |
 
 ## 环境要求
 
@@ -88,7 +89,7 @@ python3 dictionary.py backup
 ./migrate.sh ~/Backups/typeless/<时间戳>
 ```
 
-会把历史记录、录音、设置迁移到新账号。
+会把历史记录、录音、设置迁移到新账号，并重置 Typeless 机器码。
 
 ### 5. 导入词典
 
@@ -104,9 +105,19 @@ Typeless 的本地数据在 `~/Library/Application Support/Typeless/`：
 - `typeless.db` — SQLite 数据库，`history` 表的每行都有 `user_id` 字段
 - `Recordings/` — 录音的 `.ogg` 文件
 - `app-settings.json` — 快捷键、麦克风等设置
+- `app-storage.json` — 账号状态和部分本地缓存
 - `user-data.json` — 通过 `electron-store` 加密的认证 token
 
 迁移原理是把 history 表里的 `user_id` 全部替换成新账号的 `user_id`。
+
+### 机器码重置
+
+迁移本地数据后，工具会在重启 Typeless 前清理设备 ID：
+- `~/Library/Application Support/now.typeless.desktop/device.cache`
+- `app-storage.json` 里的 `TYPELESS_DEVICE_ID`
+- Keychain 中已知的 Typeless device identifier 项
+
+这样新账号启动后会重新生成机器码，更接近真实换设备/重新安装后的环境。迁移前会把当前 `app-storage.json` 和 `device.cache` 一起放进安全备份目录。
 
 ### 词典（纯云端）
 
