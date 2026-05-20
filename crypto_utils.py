@@ -19,7 +19,11 @@ import socket
 import subprocess
 import time
 
-# ── App constants (extracted from Typeless v1.3.0 renderer bundle) ──
+# ── API signing constants ────────────────────────────────────────────
+#
+# Validated with Typeless 1.4.1. The official mac_1.4.1 header profile is
+# rejected from Python requests by Typeless' TLS/client checks, while this
+# compatibility profile remains accepted by the dictionary API.
 
 HMAC_KEY = "9088eaec863c54571b4f28f6535b5f2526be3f5015791e659e4bdb31"
 AES_PASSWORD = "46d40fe4218b857cae25f9c01c2664a98833fc69a0fda798c709fd1f"

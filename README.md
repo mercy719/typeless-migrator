@@ -157,8 +157,8 @@ typeless-migrator/
 ## 限制
 
 - 仅支持 macOS（数据路径是 macOS 特有的）
-- 已适配 Typeless v1.3.0；如果 Typeless 后续更新版本可能需要重新提取签名密钥
-- 需要安装 Typeless 应用（从 `app.asar` 读取密钥）
+- 已验证适配 Typeless v1.4.1；如果 Typeless 后续更新版本可能需要重新验证 API 签名
+- 需要安装 Typeless 应用
 - 如果你用了代理（如 Clash），设置环境变量 `HTTPS_PROXY`
 
 ## License
