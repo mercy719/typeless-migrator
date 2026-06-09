@@ -102,13 +102,13 @@ python3 dictionary.py import ~/Backups/typeless/<时间戳>/dictionary_backup.js
 ### 本地数据
 
 Typeless 的本地数据在 `~/Library/Application Support/Typeless/`：
-- `typeless.db` — SQLite 数据库，`history` 表的每行都有 `user_id` 字段
+- `typeless.db` — SQLite 数据库，`history` / `history_v2` 等历史表的每行都有 `user_id` 字段
 - `Recordings/` — 录音的 `.ogg` 文件
 - `app-settings.json` — 快捷键、麦克风等设置
 - `app-storage.json` — 账号状态和部分本地缓存
 - `user-data.json` — 通过 `electron-store` 加密的认证 token
 
-迁移原理是把 history 表里的 `user_id` 全部替换成新账号的 `user_id`。
+迁移原理是把所有历史表里的 `user_id` 全部替换成新账号的 `user_id`。
 
 ### 机器码重置
 
@@ -157,7 +157,7 @@ typeless-migrator/
 ## 限制
 
 - 仅支持 macOS（数据路径是 macOS 特有的）
-- 已验证适配 Typeless v1.4.1；如果 Typeless 后续更新版本可能需要重新验证 API 签名
+- 已验证适配 Typeless v1.4.1 和 v1.7.0；如果 Typeless 后续更新版本可能需要重新验证 API 签名和数据库结构
 - 需要安装 Typeless 应用
 - 如果你用了代理（如 Clash），设置环境变量 `HTTPS_PROXY`
 

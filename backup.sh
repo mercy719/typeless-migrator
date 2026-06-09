@@ -4,6 +4,7 @@
 
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 TYPELESS_DIR="$HOME/Library/Application Support/Typeless"
 PREF_FILE="$HOME/Library/Preferences/now.typeless.desktop.plist"
 BACKUP_ROOT="$HOME/Backups/typeless"
@@ -16,8 +17,7 @@ if [[ ! -f "$TYPELESS_DIR/typeless.db" ]]; then
 fi
 
 # Read current account info
-CURRENT_USER_ID=$(sqlite3 "$TYPELESS_DIR/typeless.db" \
-    "SELECT user_id FROM history WHERE user_id IS NOT NULL LIMIT 1;" 2>/dev/null || echo "unknown")
+CURRENT_USER_ID=$(python3 "$SCRIPT_DIR/db_utils.py" first-user-id "$TYPELESS_DIR/typeless.db" 2>/dev/null || echo "unknown")
 
 CURRENT_EMAIL=$(python3 -c "
 import json
@@ -46,7 +46,7 @@ mkdir -p "$DEST"
 # 1. Database
 echo "[1/4] Backing up database..."
 sqlite3 "$TYPELESS_DIR/typeless.db" ".backup '$DEST/typeless.db'"
-RECORD_COUNT=$(sqlite3 "$DEST/typeless.db" "SELECT COUNT(*) FROM history;")
+RECORD_COUNT=$(python3 "$SCRIPT_DIR/db_utils.py" count "$DEST/typeless.db")
 echo "      done ($RECORD_COUNT records)"
 
 # 2. Audio files

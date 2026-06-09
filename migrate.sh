@@ -113,13 +113,13 @@ echo "      done"
 echo "[3/6] Restoring database and updating user_id..."
 cp "$BACKUP_DIR/typeless.db" "$TYPELESS_DIR/typeless.db"
 
-UPDATED=$(sqlite3 "$TYPELESS_DIR/typeless.db" \
-    "UPDATE history SET user_id = '$NEW_USER_ID' WHERE user_id = '$OLD_USER_ID'; SELECT changes();")
+UPDATED=$(python3 "$SCRIPT_DIR/db_utils.py" update-user-id \
+    "$TYPELESS_DIR/typeless.db" "$OLD_USER_ID" "$NEW_USER_ID")
 
 echo "      updated $UPDATED records"
 
-VERIFY=$(sqlite3 "$TYPELESS_DIR/typeless.db" \
-    "SELECT COUNT(*) FROM history WHERE user_id = '$NEW_USER_ID';")
+VERIFY=$(python3 "$SCRIPT_DIR/db_utils.py" count-user-id \
+    "$TYPELESS_DIR/typeless.db" "$NEW_USER_ID")
 echo "      verified: $VERIFY records belong to new account"
 
 # 4. Restore recordings

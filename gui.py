@@ -9,7 +9,6 @@ Usage: python3 gui.py
 import json
 import os
 import shutil
-import sqlite3
 import subprocess
 import time
 from contextlib import redirect_stderr, redirect_stdout
@@ -19,6 +18,7 @@ from io import StringIO
 import flet as ft
 
 from crypto_utils import DEVICE_CACHE_PATH, get_device_id, reset_device_id
+from db_utils import count_history_rows, update_history_user_ids
 from dictionary import backup_dictionary, import_dictionary
 
 TYPELESS_DIR = os.path.expanduser("~/Library/Application Support/Typeless")
@@ -98,11 +98,7 @@ def do_backup_local(log_fn):
         subprocess.run(
             ["sqlite3", db_src, f".backup '{db_dst}'"], check=True
         )
-        conn = sqlite3.connect(db_dst)
-        record_count = conn.execute("SELECT COUNT(*) FROM history").fetchone()[
-            0
-        ]
-        conn.close()
+        record_count = count_history_rows(db_dst)
         log_fn(f"  数据库: {record_count} 条记录 ✓")
     else:
         log_fn("  数据库不存在，跳过")
@@ -235,14 +231,7 @@ def do_migrate(backup_dir, new_user_id, old_user_id, log_fn):
     log_fn("正在迁移数据库...")
     backup_db = os.path.join(backup_dir, "typeless.db")
     shutil.copy2(backup_db, db_cur)
-    conn = sqlite3.connect(db_cur)
-    cur = conn.execute(
-        "UPDATE history SET user_id = ? WHERE user_id = ?",
-        (new_user_id, old_user_id),
-    )
-    updated = cur.rowcount
-    conn.commit()
-    conn.close()
+    updated = update_history_user_ids(db_cur, old_user_id, new_user_id)
     log_fn(f"  数据库: {updated} 条记录已迁移 ✓")
 
     # Restore recordings

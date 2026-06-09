@@ -207,7 +207,7 @@ mkdir -p "$DEST"
 # Database
 if [[ -f "$TYPELESS_DIR/typeless.db" ]]; then
     sqlite3 "$TYPELESS_DIR/typeless.db" ".backup '$DEST/typeless.db'"
-    RECORD_COUNT=$(sqlite3 "$DEST/typeless.db" "SELECT COUNT(*) FROM history;")
+    RECORD_COUNT=$(python3 "$SCRIPT_DIR/db_utils.py" count "$DEST/typeless.db")
     ok "数据库: $RECORD_COUNT 条记录"
 else
     RECORD_COUNT=0
@@ -345,8 +345,8 @@ ok "安全备份已创建"
 
 # Restore database
 cp "$DEST/typeless.db" "$TYPELESS_DIR/typeless.db"
-UPDATED=$(sqlite3 "$TYPELESS_DIR/typeless.db" \
-    "UPDATE history SET user_id = '$NEW_USER_ID' WHERE user_id = '$OLD_USER_ID'; SELECT changes();")
+UPDATED=$(python3 "$SCRIPT_DIR/db_utils.py" update-user-id \
+    "$TYPELESS_DIR/typeless.db" "$OLD_USER_ID" "$NEW_USER_ID")
 ok "数据库: $UPDATED 条记录已迁移"
 
 # Restore recordings

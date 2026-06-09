@@ -9,6 +9,7 @@ from PyInstaller.utils.hooks import collect_data_files
 datas = [
     ('dictionary.py', '.'),
     ('crypto_utils.py', '.'),
+    ('db_utils.py', '.'),
 ]
 datas += collect_data_files('flet', includes=['controls/**/*.json'])
 
